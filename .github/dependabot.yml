@@ -1,0 +1,12 @@
+# Moves the SHA pins in .github/workflows/: a full SHA never advances on its own, so this
+# entry is what brings fixes to checkout, setup-node and the release-flow Action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
