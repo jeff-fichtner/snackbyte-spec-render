@@ -163,7 +163,7 @@ Tested on macOS and Linux. Bugs and ideas:
 
 ## Releases
 
-Every version is published from GitHub Actions with npm
+Every version since 0.1.1 is published from GitHub Actions with npm
 [provenance](https://docs.npmjs.com/generating-provenance-statements): its npm page
 links the exact commit and workflow that built it. Versions follow
 [SemVer](https://semver.org); while the version is `0.x`, a minor release may change
