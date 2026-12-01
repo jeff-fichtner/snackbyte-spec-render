@@ -152,6 +152,10 @@ async function watchAndRender(dir, specsRoot) {
   for await (const event of watcher) {
     const name = event.filename;
     if (!name || !name.endsWith('.md')) continue;
+    // Same folders the walk skips, judged below the watched folder only, so a
+    // hidden folder named as the target is still watched.
+    const folders = name.split(/[\\/]/).slice(0, -1);
+    if (folders.some(skipDir)) continue;
     const full = join(dir, name);
     clearTimeout(timers.get(full));
     timers.set(

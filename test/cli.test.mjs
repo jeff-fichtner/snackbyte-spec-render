@@ -185,8 +185,8 @@ describe('cli: rendering', () => {
 });
 
 describe('cli: --watch', () => {
-  it('re-renders a file when it is saved', async () => {
-    const dir = await seedFeature();
+  // Starts `spec-render --watch` in cwd; `seen(text)` resolves once stdout carries it.
+  function startWatch() {
     const child = spawn(process.execPath, [CLI, '--watch'], { cwd });
     let out = '';
     const seen = (text) =>
@@ -206,22 +206,57 @@ describe('cli: --watch', () => {
         check();
       });
     child.stdout.on('data', (d) => (out += d));
+    return { child, seen, output: () => out };
+  }
+
+  // On Linux the recursive watcher attaches to subfolders asynchronously after
+  // the banner prints, so a save in the first moments can go unseen. Save again
+  // until the re-render line (it carries a [time] stamp) shows up.
+  const rerendered = '] specs/001-login/spec.md -> specs/001-login/spec.html';
+  async function saveUntilRerendered(watch, save) {
+    for (let attempt = 0; attempt < 20 && !watch.output().includes(rerendered); attempt++) {
+      await save();
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    await watch.seen(rerendered);
+  }
+
+  it('re-renders a file when it is saved', async () => {
+    const dir = await seedFeature();
+    const watch = startWatch();
     try {
-      await seen('Watching specs for changes');
-      // On Linux the recursive watcher attaches to subfolders asynchronously after
-      // the banner prints, so a save in the first moments can go unseen. Save again
-      // until the re-render line (it carries a [time] stamp) shows up.
-      const rerendered = '] specs/001-login/spec.md -> specs/001-login/spec.html';
-      for (let attempt = 0; attempt < 20 && !out.includes(rerendered); attempt++) {
-        await writeFile(join(dir, 'spec.md'), '# Login\n\nEdited while watching.\n');
-        await new Promise((r) => setTimeout(r, 400));
-      }
-      await seen(rerendered);
+      await watch.seen('Watching specs for changes');
+      await saveUntilRerendered(watch, () =>
+        writeFile(join(dir, 'spec.md'), '# Login\n\nEdited while watching.\n'),
+      );
       await expect
         .poll(() => readFile(join(dir, 'spec.html'), 'utf8'))
         .toContain('Edited while watching.');
     } finally {
-      child.kill();
+      watch.child.kill();
+    }
+  }, 15000);
+
+  it('leaves Markdown in node_modules and hidden folders alone', async () => {
+    const dir = await seedFeature();
+    const specs = join(cwd, 'specs');
+    await mkdir(join(specs, 'node_modules', 'pkg'), { recursive: true });
+    await mkdir(join(specs, '.hidden'), { recursive: true });
+    const watch = startWatch();
+    try {
+      await watch.seen('Watching specs for changes');
+      await saveUntilRerendered(watch, async () => {
+        await writeFile(join(specs, 'node_modules', 'pkg', 'README.md'), '# Installed\n');
+        await writeFile(join(specs, '.hidden', 'notes.md'), '# Notes\n');
+        await writeFile(join(dir, 'spec.md'), '# Login\n\nEdited while watching.\n');
+      });
+      // The skipped files were saved before the spec, so a render of theirs would
+      // have landed by now; wait out one more debounce to be sure.
+      await new Promise((r) => setTimeout(r, 500));
+      expect(await exists(join(specs, 'node_modules', 'pkg', 'README.html'))).toBe(false);
+      expect(await exists(join(specs, '.hidden', 'notes.html'))).toBe(false);
+    } finally {
+      watch.child.kill();
     }
   }, 15000);
 });
