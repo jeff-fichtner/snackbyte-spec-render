@@ -80,8 +80,9 @@ would stand behind. A pre-release goes to another tag:
 
 ## 6. When a run fails after the tag exists
 
-The tag is pushed before the publish step runs, so a red gate leaves a tag with no
-version behind it on npm. Fix forward: bump the version and merge again. Do not
+The tag is pushed before the publish job runs, so a failed publish leaves a tag with no
+version behind it on npm. (The check gate runs before the tag, so a red gate leaves no
+tag.) Fix forward: bump the version and merge again. Do not
 re-point or delete the tag. (The exact re-run semantics of the release-flow action are
 its `CONSUMING.md`'s to define.)
 
